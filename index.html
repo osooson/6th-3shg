@@ -10,9 +10,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="연금 소득">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <style>
 :root{
   --paper:#EDF1F4; --sheet:#FFFFFF; --ink:#15283C; --muted:#5B6B7B; --line:#CBD5DE;
@@ -185,6 +185,8 @@ function showErr(msg){
 }
 
 /* ================= constants ================= */
+const APP_VERSION = "2026.11.26";
+const IN_CLAUDE = !!(window.claude && window.claude.use);
 const YEAR = new Date().getFullYear();
 const OWN = {self:"본인", spouse:"배우자"};
 const other = o => o==="self" ? "spouse" : "self";
@@ -931,6 +933,7 @@ function viewSettings(){
   const inp = (l,k,step)=>`<label>${l}<input type="number" inputmode="decimal" ${step?`step="${step}"`:""} data-set="${k}" value="${esc(s[k])}"></label>`;
   let h = `<div class="settings"><div class="form">${inp("본인 출생연도","birthSelf")}${inp("배우자 출생연도","birthSpouse")}${inp("기대수익률 (연 %)","rate","0.1")}${inp("물가상승률 (연 %)","inflation","0.1")}${inp("원/달러 환율","fx")}</div>
     <p class="hint">국민연금은 물가에 맞춰 오르고, 연금저축·IRP·연금보험은 정해진 금액을 받는다고 계산합니다. “오늘 가치로” 보기는 물가상승률로 나눠서 지금 돈의 구매력으로 보여줍니다. 세금은 2026년 세법 기준 추정치이고 건강보험료는 반영하지 않았습니다.</p></div>`;
+  if(IN_CLAUDE){
   h += `<section><h2>가구 공유</h2>`;
   if(mode==="household"){
     h += `<div class="callout info" style="margin-top:8px">가구 공유 중입니다. 초대받은 배우자분도 같은 데이터를 보고 고칠 수 있어요.</div>
@@ -944,10 +947,12 @@ function viewSettings(){
       <div class="row" style="margin-top:10px"><button type="button" class="btn primary" data-act="hhon">가구 공유 시작</button></div>`;
   }
   h += `</section>`;
+  }
   h += `<section><h2>데이터</h2><p class="hint" id="status">${esc(S._status||"")}</p>
     <div class="row" style="margin-top:10px"><button type="button" class="btn" data-act="sample">예시로 채워보기</button><button type="button" class="btn primary" data-act="savefile">JSON 파일로 저장</button><label class="btn" style="color:var(--ink);font-size:14px;cursor:pointer">JSON 파일 불러오기<input type="file" accept=".json,application/json" data-file="1" style="display:none"></label><button type="button" class="btn" data-act="export">아래 칸에 표시</button><button type="button" class="btn" data-act="import">칸 내용 불러오기</button>
     ${pendingReset?`<span class="confirm" style="margin:0">모두 지울까요?<div><button type="button" class="btn sm" data-act="resetno">취소</button><button type="button" class="btn sm dangerfill" data-act="resetyes">모두 삭제</button></div></span>`:`<button type="button" class="btn danger" data-act="reset">모두 삭제</button>`}</div>
-    <label style="margin-top:12px">JSON<textarea id="jsonBox" rows="6" placeholder="내보내기를 누르면 여기에 나타납니다. 불러올 때는 여기에 붙여넣고 불러오기를 누르세요."></textarea></label></section>`;
+    <label style="margin-top:12px">JSON<textarea id="jsonBox" rows="6" placeholder="내보내기를 누르면 여기에 나타납니다. 불러올 때는 여기에 붙여넣고 불러오기를 누르세요."></textarea></label></section>
+    <p class="hint" style="margin-top:24px">앱 버전 ${APP_VERSION}${IN_CLAUDE ? "" : " · 데이터는 이 기기에만 저장됩니다. 홈 화면 아이콘을 지우기 전에는 JSON으로 백업하세요."}</p>`;
   return h;
 }
 
@@ -1031,6 +1036,19 @@ async function saveFile(){
     }
     return;
   }
+  // phones outside Claude (home-screen app): iOS share sheet → "파일에 저장" / 카톡
+  if(window.matchMedia && matchMedia("(pointer:coarse)").matches && navigator.canShare){
+    try{
+      const file = new File([json], filename, {type:"application/json"});
+      if(navigator.canShare({files:[file]})){
+        await navigator.share({files:[file], title:filename});
+        setStatus(`${filename} 파일을 공유했습니다. “파일에 저장”을 골랐다면 파일 앱에 있어요.`);
+        return;
+      }
+    }catch(err){
+      if(err && err.name==="AbortError"){ setStatus("파일 저장을 취소했습니다."); return; }
+    }
+  }
   // outside the Claude viewer (plain browser): ordinary download
   try{
     const url = URL.createObjectURL(new Blob([json], {type:"application/json"}));
@@ -1094,6 +1112,10 @@ document.addEventListener("DOMContentLoaded", ()=>{
   render();
   setStatus("이 기기에 저장됨");
   connectDb();
+  const host = location.hostname;
+  if(!IN_CLAUDE && "serviceWorker" in navigator && (host.endsWith("github.io") || host==="localhost" || host==="127.0.0.1")){
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+  }
 });
 </script>
 </body>
