@@ -118,6 +118,8 @@ tbody tr{cursor:pointer}
 .card .top{display:flex;justify-content:space-between;gap:10px}
 .card .name{font-weight:600}
 .card .val{font-weight:600;white-space:nowrap}
+.card .asof{font-size:12px;color:var(--muted);margin-top:4px}
+.card .asof.stale{color:var(--warn);font-weight:600}
 .card .meta{font-size:12.5px;color:var(--muted);margin-top:2px}
 .card .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
 .btn{border:1px solid var(--line);background:var(--sheet);border-radius:8px;padding:8px 14px;font-size:14px}
@@ -185,7 +187,7 @@ function showErr(msg){
 }
 
 /* ================= constants ================= */
-const APP_VERSION = "2026.11.26";
+const APP_VERSION = "2026.11.27";
 const IN_CLAUDE = !!(window.claude && window.claude.use);
 const YEAR = new Date().getFullYear();
 const OWN = {self:"본인", spouse:"배우자"};
@@ -207,6 +209,7 @@ function blankState(){
           accounts:[], deleted:{}, settingsAt:0, ui:{scenario:"both", deathAge:80, real:true, selAge:65}};
 }
 let S = blankState();
+let draftOrig = null, asOfTouched = false;
 let view = "flow", draft = null, pendingDel = null, pendingReset = false, animateChart = true;
 const uid = ()=>Math.random().toString(36).slice(2,10);
 const num = v => (v===""||v==null||isNaN(+v)) ? 0 : +v;
@@ -217,10 +220,10 @@ function sampleState(){
   const s = blankState();
   s.settings.confirmed = true;
   s.accounts = [
-    {id:uid(),owner:"self",type:"nps",name:"국민연금",months:360,monthly:1650000,startAge:65,taxRatio:85},
+    {id:uid(),owner:"self",type:"nps",name:"국민연금",months:360,monthly:1650000,npsOffset:0,taxRatio:85},
     {id:uid(),owner:"self",type:"ps",name:"연금저축",institution:"증권사",paid:30000000,earn:12000000,contrib:500000,contribUntil:60,nondeduct:5000000,startAge:60,payoutYears:20,onDeath:"inherit"},
     {id:uid(),owner:"self",type:"irp",name:"IRP",institution:"증권사",paid:15000000,earn:4000000,contrib:250000,contribUntil:60,retireFuture:150000000,retireAge:60,retireRate:4,startAge:60,payoutYears:20,onDeath:"lump"},
-    {id:uid(),owner:"spouse",type:"nps",name:"국민연금",months:120,monthly:350000,startAge:65,taxRatio:100},
+    {id:uid(),owner:"spouse",type:"nps",name:"국민연금",months:120,monthly:350000,npsOffset:0,taxRatio:100},
     {id:uid(),owner:"spouse",type:"annK",name:"연금보험",payMode:"monthly",premium:500000,payYears:5,monthly:330000,startAge:65,payoutYears:0,taxFree:true,onDeath:"stop"},
     {id:uid(),owner:"spouse",type:"annU",name:"달러연금보험",payMode:"lump",premium:50000,monthly:220,startAge:65,payoutYears:0,taxFree:true,onDeath:"stop"}
   ];
@@ -231,6 +234,29 @@ function sampleState(){
 const fx = ()=>num(S.settings.fx)||1400;
 const infl = ()=>num(S.settings.inflation)/100;
 const idx = y => Math.pow(1+infl(), y-YEAR);
+
+/* ---------- 입력 기준월: amounts are as of this month; the model rolls them forward ---------- */
+const NOW = new Date();
+const ymStr = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+const thisMonth = () => ymStr(NOW);
+function asOfOf(a){
+  const m = /^(\d{4})-(\d{2})$/.exec(a.asOf||""), ny = NOW.getFullYear(), nm = NOW.getMonth()+1;
+  if(!m) return {y:ny, m:nm};
+  const y = +m[1], mo = +m[2];
+  return (y>ny || (y===ny && mo>nm)) ? {y:ny, m:nm} : {y, m:mo};
+}
+function monthsSince(a){ const o = asOfOf(a); return (NOW.getFullYear()-o.y)*12 + (NOW.getMonth()+1-o.m); }
+/* owner's age at the as-of month, on the model's "age = year − birth year" scale */
+function ageAtAsOf(a){ const o = asOfOf(a); return (o.y - birth(a.owner)) + (o.m-1)/12; }
+const idxFrom = (a, y) => Math.pow(1+infl(), y - asOfOf(a).y);
+const asOfLabel = a => { const o = asOfOf(a); return `${o.y}년 ${o.m}월`; };
+
+/* ---------- 국민연금 수령 나이: 출생연도 기준 + 조기(−6%/년)·연기(+7.2%/년) ---------- */
+function npsStdAge(o){ const b = birth(o); return b<=1952?60 : b<=1956?61 : b<=1960?62 : b<=1964?63 : b<=1968?64 : 65; }
+const npsOff = a => Math.max(-5, Math.min(5, Math.round(num(a.npsOffset))));
+const npsStart = a => npsStdAge(a.owner) + npsOff(a);
+const npsFactor = a => { const d = npsOff(a); return d<0 ? 1+0.06*d : 1+0.072*d; };
+function npsTimingLabel(a){ const d = npsOff(a); return d<0 ? `조기 ${-d}년, ${(6*-d)}% 감액` : d>0 ? `연기 ${d}년, ${(7.2*d).toFixed(1)}% 가산` : "출생연도 기준"; }
 function man(v){
   const m = Math.round(v/10000);
   if(Math.abs(m)>=10000){ const e=Math.trunc(m/10000), r=Math.abs(m%10000); return e+"억"+(r? " "+r.toLocaleString()+"만":"")+"원"; }
@@ -246,15 +272,25 @@ function balanceNow(a){
   if(t.annuity) return (num(a.paid)+num(a.earn))*(t.usd?fx():1);
   return 0;
 }
+/* balance today: the entered balance grown from its as-of month with the account's rate and monthly contributions */
+function estimateNow(a){
+  const t = TYPES[a.type]; if(!t.invest) return balanceNow(a);
+  const e = Math.max(0, monthsSince(a)); if(!e) return balanceNow(a);
+  const i = num(a.rate!==undefined && a.rate!=="" ? a.rate : S.settings.rate)/100/12, c = num(a.contrib);
+  const cEnd = num(a.contribUntil) || num(a.startAge) || 60;
+  const eC = Math.min(e, Math.max(0, Math.round((cEnd - ageAtAsOf(a))*12)));
+  const g = m => Math.pow(1+i, m);
+  return balanceNow(a)*g(e) + (i ? c*(g(eC)-1)/i : c*eC)*g(e-eC);
+}
 function flows(a){
   if(flowCache.has(a.id)) return flowCache.get(a.id);
   const i = num(a.rate!==undefined && a.rate!=="" ? a.rate : S.settings.rate)/100/12, gy = Math.pow(1+i,12)-1;
-  const now = ageNow(a.owner);
+  const now = ageAtAsOf(a);
   const plan = a.payMode2==="plan" ? (a.schedule||[]).filter(r=>num(r.from)) : null;
   const start = plan && plan.length ? Math.min(...plan.map(r=>num(r.from))) : (num(a.startAge)||60);
   const planEnd = plan && plan.length ? Math.max(...plan.map(r=>num(r.to)||num(r.from))) : 0;
   const cEnd = Math.min(num(a.contribUntil)||start, start);
-  const nAcc = Math.max(0,(start-now)*12), nC = Math.max(0,(cEnd-now)*12), c = num(a.contrib);
+  const nAcc = Math.max(0,Math.round((start-now)*12)), nC = Math.max(0,Math.round((cEnd-now)*12)), c = num(a.contrib);
   // contributions until cEnd, then grow to start
   let fvC = i ? c*(Math.pow(1+i,nC)-1)/i : c*nC; fvC *= Math.pow(1+i, nAcc-nC);
   let fv = balanceNow(a)*Math.pow(1+i,nAcc) + fvC;
@@ -263,7 +299,7 @@ function flows(a){
   if(nd+rt>fv && fv>0){ const k=fv/(nd+rt); nd*=k; rt*=k; }
   let tx = Math.max(0, fv-nd-rt);
   if(a.type==="irp" && num(a.retireFuture)>0){
-    const ra = Math.max(num(a.retireAge)||60, now), m2 = Math.max(0,(start-ra)*12);
+    const ra = Math.max(num(a.retireAge)||60, now), m2 = Math.max(0,Math.round((start-ra)*12));
     const amt = num(a.retireFuture), g = amt*Math.pow(1+i,m2);
     rt += amt; tx += g-amt; fv += g;
   }
@@ -312,7 +348,7 @@ function flows(a){
   const r = {start, years, fv, plan:!!plan, exhaustAge, leftover, planLeft, planEnd, restYears, restMonthly: Prest/12, end: start+yrs-1,
     valueAtAge(age){ // rough account value at owner's age (for lump-sum on death)
       if(age>=start){ const k=age-start-1; if(k<0) return fv; if(years[k]) return years[k].remain; const last = years[years.length-1]; return last ? last.remain*Math.pow(1+gy, k-years.length+1) : 0; }
-      const m = Math.max(0,(age-now)*12), mc = Math.min(m, nC);
+      const m = Math.max(0,Math.round((age-now)*12)), mc = Math.min(m, nC);
       let v = balanceNow(a)*Math.pow(1+i,m) + (i? c*(Math.pow(1+i,mc)-1)/i : c*mc)*Math.pow(1+i,m-mc);
       if(a.type==="irp" && age>=(num(a.retireAge)||60)) v += num(a.retireFuture);
       return v;
@@ -320,11 +356,19 @@ function flows(a){
   flowCache.set(a.id, r); return r;
 }
 
+function startOf(a){
+  const t = TYPES[a.type];
+  const sch = (t.annuity || a.type==="etc") && a.calcMode==="schedule" ? (a.schedule||[]).filter(r=>num(r.from)) : null;
+  if(sch) return sch.length ? Math.min(...sch.map(r=>num(r.from))) : 999;
+  if(t.invest) return flows(a).start;
+  if(a.type==="nps") return npsStart(a);
+  return num(a.startAge)||65;
+}
 /* gross annual income of account a in year y as if owner alive (nominal KRW) */
 function acctYear(a, y){
   const t = TYPES[a.type], age = y - birth(a.owner);
   const sch = (t.annuity || a.type==="etc") && a.calcMode==="schedule" ? (a.schedule||[]).filter(r=>num(r.from)) : null;
-  const start = sch ? (sch.length ? Math.min(...sch.map(r=>num(r.from))) : 999) : t.invest ? flows(a).start : (num(a.startAge)||65);
+  const start = startOf(a);
   const z = {gross:0, privTaxable:0, pubTaxable:0, retireTax:0};
   if(age < start) return z;
   if(sch){ // 가입설계서 지급표: the row covering this age decides the monthly amount
@@ -341,7 +385,7 @@ function acctYear(a, y){
                 + row.taxableX*0.165;                // 한도 초과 운용수익 등: 기타소득 16.5%
     z.parts = row;
   } else if(a.type==="nps"){
-    if(num(a.months)>=120){ z.gross = num(a.monthly)*12*idx(y); z.pubTaxable = z.gross*num(a.taxRatio??100)/100; }
+    if(num(a.months)>=120){ z.gross = num(a.monthly)*12*idxFrom(a,y)*npsFactor(a); z.pubTaxable = z.gross*num(a.taxRatio??100)/100; }
   } else {
     let monthly = num(a.monthly), yrs = num(a.payoutYears);
     if(t.annuity && a.calcMode==="auto"){ const c = annuityCalc(a); monthly = c.monthly; yrs = c.years; }
@@ -405,7 +449,7 @@ function simulate(scn){
       const sn = S.accounts.find(a=>a.owner===s && a.type==="nps");
       let surv = 0;
       if(dn && num(dn.months)>=120){
-        surv = (num(dn.survivorMonthly) || num(dn.monthly)*survivorRate(num(dn.months)))*12*idx(y);
+        surv = (num(dn.survivorMonthly) || num(dn.monthly)*survivorRate(num(dn.months)))*12*idxFrom(dn,y); // 기본연금액 기준 (조기·연기 무관)
       }
       const own = sn ? acctYear(sn,y) : {gross:0,pubTaxable:0};
       if(surv>0 || own.gross>0){
@@ -532,7 +576,17 @@ async function connectDb(){
 
 /* ================= rendering ================= */
 const app = ()=>document.getElementById("app");
+/* older saves: add 입력 기준월, and move 국민연금 to the birth-year start age */
+function ensureMeta(){
+  let changed = false;
+  for(const a of S.accounts){
+    if(!a.asOf){ a.asOf = ymStr(a.updatedAt ? new Date(a.updatedAt) : NOW); changed = true; }
+    if(a.type==="nps" && a.npsOffset===undefined){ a.npsOffset = 0; delete a.startAge; changed = true; }
+  }
+  return changed;
+}
 function render(){
+  if(ensureMeta()){ saveLocal(); clearTimeout(saveTimer); saveTimer = setTimeout(persist, 600); }
   flowCache.clear();
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-current", b.dataset.tab===(view==="edit"?"accounts":view) ? "page":"false"));
   const h = view==="flow" ? viewFlow() : view==="accounts" ? viewAccounts() : view==="edit" ? viewEdit() : viewSettings();
@@ -546,6 +600,8 @@ let chartGeom = null, flowRows = null, flowBase = null, fltOpen = false;
 function viewFlow(){
   const ui = S.ui;
   let h = "";
+  const stale = S.accounts.filter(a=>monthsSince(a)>=12);
+  if(stale.length) h += `<div class="callout info" style="margin:0 0 14px">기준월이 1년 넘게 지난 계좌가 ${stale.length}개 있어요 (${stale.map(a=>esc(a.name)).join(", ")}). 지금은 기준월부터 불려서 추정하고 있으니, 실제 값으로 맞추면 더 정확해집니다. <button type="button" class="add" data-act="tab" data-tab="accounts" style="padding:0">계좌 탭으로</button></div>`;
   if(!S.settings.confirmed) h += `<div class="callout info" style="margin:0 0 14px">출생연도가 기본값(본인 ${S.settings.birthSelf}년, 배우자 ${S.settings.birthSpouse}년)입니다. <button type="button" class="add" data-act="tab" data-tab="settings" style="padding:0">가정 탭에서 확인하기</button></div>`;
   if(!S.accounts.length){
     return h + `<div class="empty">아직 등록된 연금이 없습니다. <button type="button" class="add" data-act="tab" data-tab="accounts" style="padding:0">계좌 탭</button>에서 국민연금, 연금저축, IRP, 연금보험을 추가하면 나이별 실제 소득이 여기에 나타납니다. 미리 보려면 가정 탭의 “예시로 채워보기”를 누르세요.</div>`;
@@ -649,7 +705,7 @@ function waitingRows(cur){
   const shown = new Set();
   for(const o of ["self","spouse"]) for(const x of cur.items[o]) if(x.gross>0 && x.a) shown.add(x.a.id);
   return S.accounts.filter(a=>!shown.has(a.id) && (!S.ui.filter || S.ui.filter.includes(a.id))).map(a=>{
-    const age = cur.y - birth(a.owner), st = num(a.startAge)||65, yrs = num(a.payoutYears);
+    const age = cur.y - birth(a.owner), st = startOf(a), yrs = num(a.payoutYears);
     let why;
     if(!cur.alive[a.owner]) why = "사망 후 지급 없음";
     else if(a.type==="nps" && num(a.months)<120) why = "가입기간 120개월 미만";
@@ -664,9 +720,9 @@ function waitingRows(cur){
 function annuityCalc(a){
   const t = TYPES[a.type];
   const rate = num(a.rate!==undefined && a.rate!=="" ? a.rate : (t.usd ? 0 : 2.5));
-  const i = rate/100/12, now = ageNow(a.owner), start = num(a.startAge)||65;
+  const i = rate/100/12, now = ageAtAsOf(a), start = num(a.startAge)||65;
   const years = Math.max(1, num(a.payoutYears) || (num(a.endAge) ? num(a.endAge)-start : 20)), end = start + years;
-  const nAcc = Math.max(0,(start-now)*12), g = m => Math.pow(1+i, m);
+  const nAcc = Math.max(0,Math.round((start-now)*12)), g = m => Math.pow(1+i, m);
   let base = num(a.paid)+num(a.earn);
   // lump-sum not yet reflected in the balance (e.g. just paid or about to pay): start from the premium itself
   if(base===0 && a.payMode==="lump") base = num(a.premium)*num(a.loadPct??95)/100;
@@ -759,7 +815,7 @@ function summary(a){
   const fmtC = v => t.usd ? "$"+Math.round(num(v)).toLocaleString() : man(num(v));
   const od = a.onDeath || DEFAULT_DEATH[a.type];
   if(t.invest){
-    const b = balanceNow(a); val = man(b);
+    const b = estimateNow(a); val = man(b);
     const f = flows(a);
     meta += `${a.institution?" / "+esc(a.institution):""} / 원금 ${man(num(a.paid))}, 수익 ${man(num(a.earn))}`;
     meta += f.plan
@@ -773,8 +829,9 @@ function summary(a){
     if(over.length) flag = `수령 기간이 짧아 ${over.length}년 동안 연금수령한도를 넘습니다. 넘는 부분은 연금외수령이라 퇴직금은 퇴직소득세 100%, 운용수익 등은 16.5%로 과세됩니다. 수령 기간을 늘리면 피할 수 있어요.`;
   } else if(a.type==="nps"){
     const m = num(a.months);
-    val = a.monthly ? `월 ${man(num(a.monthly))}` : "예상액 미입력";
-    meta += ` / 가입 ${m}개월 / ${a.startAge||65}세 개시 / 과세대상 ${a.taxRatio??100}%`;
+    val = a.monthly ? `월 ${man(num(a.monthly)*npsFactor(a))}` : "예상액 미입력";
+    meta += ` / 가입 ${m}개월 / ${npsStart(a)}세 개시 (${npsTimingLabel(a)}) / 과세대상 ${a.taxRatio??100}%`;
+    if(npsOff(a)) meta += `<br>정상 수령(${npsStdAge(a.owner)}세) 기준 월 ${man(num(a.monthly))}`;
     if(m<120) flag = `최소 가입기간 120개월 중 ${m}개월이라 이대로면 노령연금 대신 반환일시금 대상이고, 유족연금 계산에서도 빠집니다. 남은 ${120-m}개월을 임의가입이나 추후납부로 채울 수 있는지 공단(1355)에 확인해 보세요.`;
   } else if((t.annuity || a.type==="etc") && a.calcMode==="schedule"){
     const sc = (a.schedule||[]).filter(r=>num(r.from));
@@ -806,13 +863,16 @@ function viewAccounts(){
   let h = "";
   for(const o of ["self","spouse"]){
     const list = S.accounts.filter(a=>a.owner===o);
-    const tot = list.reduce((s,a)=>s+balanceNow(a),0);
+    const tot = list.reduce((s,a)=>s+estimateNow(a),0);
     h += `<div class="owner"><div class="ohead"><h2>${OWN[o]} <span class="small muted num">${ageNow(o)}세</span></h2><span class="small muted num">적립금 ${man(tot)}</span></div>`;
     if(!list.length) h += `<div class="empty">${OWN[o]} 명의 연금이 아직 없습니다.</div>`;
     list.forEach(a=>{
       const s = summary(a), c = o==="self"?"--self":"--spouse";
       h += `<div class="card" style="--c:var(${c})"><div class="top"><span class="name">${esc(a.name||TYPES[a.type].label)}</span><span class="val num">${s.val}</span></div>
-        <div class="meta num">${s.meta}</div>${s.flag?`<div class="flag">${s.flag}</div>`:""}
+        <div class="meta num">${s.meta}</div>
+        <div class="asof num${monthsSince(a)>=12?" stale":""}">${asOfLabel(a)} 기준${TYPES[a.type].invest && monthsSince(a)>0 ? ` · 입력 ${man(balanceNow(a))} → 지금 추정 ${man(estimateNow(a))}` : ""}</div>
+        ${s.flag?`<div class="flag">${s.flag}</div>`:""}
+        ${monthsSince(a)>=12?`<div class="flag">기준월이 ${Math.floor(monthsSince(a)/12)}년 넘게 지났어요. 편집에서 실제 ${TYPES[a.type].invest?"원금과 수익":"예상액"}으로 맞춰 주세요.${TYPES[a.type].invest?" 그전까지는 기준월부터 수익률과 월 납입액으로 불려서 계산합니다.":a.type==="nps"?" 그전까지는 기준월부터 물가만큼 올려서 계산합니다.":""}</div>`:""}
         ${pendingDel===a.id
           ? `<div class="confirm">이 계좌를 삭제할까요?<div><button type="button" class="btn sm" data-act="delno">취소</button><button type="button" class="btn sm dangerfill" data-act="delyes" data-id="${a.id}">삭제</button></div></div>`
           : `<div class="acts"><button type="button" class="btn sm danger" data-act="del" data-id="${a.id}">삭제</button><button type="button" class="btn sm" data-act="edit" data-id="${a.id}">편집</button></div>`}
@@ -861,8 +921,10 @@ function scheduleEditor(a, cur, hint){
 function viewEdit(){
   const a = draft, t = TYPES[a.type], isNew = !S.accounts.some(x=>x.id===a.id);
   let h = `<button type="button" class="back" data-act="tab" data-tab="accounts">‹ 계좌 목록</button><h2 style="margin-bottom:12px">${isNew?"연금 추가":"연금 편집"}</h2><div class="form">`;
-  h += SEL("명의","owner",[["self","본인"],["spouse","배우자"]]) + SEL("종류","type",Object.entries(TYPES).map(([k,v])=>[k,v.label]),{redraw:true});
+  h += SEL("명의","owner",[["self","본인"],["spouse","배우자"]],{redraw:true}) + SEL("종류","type",Object.entries(TYPES).map(([k,v])=>[k,v.label]),{redraw:true});
   h += F("이름","name",{text:true,full:true});
+  h += `<label class="full">잔고·예상액 기준월<input type="month" data-f="asOf" value="${esc(a.asOf||thisMonth())}" max="${thisMonth()}"></label>
+    <p class="hint full" style="margin-top:-6px">금액을 고쳐 저장하면 이번 달로 자동으로 바뀝니다. 금융사 명세서 날짜에 맞추려면 직접 고르세요.${t.invest ? " 앱은 이 달부터 지금까지 수익률과 월 납입액으로 불려서 계산합니다." : a.type==="nps" ? " 앱은 이 달부터 물가만큼 올려서 계산합니다." : t.annuity && a.calcMode==="auto" ? " 앱은 이 달부터 적립금을 이율로 불려서 계산합니다." : ""}</p>`;
   if(t.invest){
     h += F("금융기관","institution",{text:true,full:true});
     h += `<h3>지금 잔고</h3>` + F("납입 원금 (원)","paid",{money:"krw"}) + F("운용수익·이자 (원)","earn",{money:"krw"});
@@ -888,8 +950,11 @@ function viewEdit(){
     h += SEL("본인 사망 시","onDeath",[["inherit","배우자가 승계해 계속 수령"],["lump","일시금으로 상속"]],{def:DEFAULT_DEATH[a.type],full:true});
     h += `<p class="hint full">연금저축은 배우자가 계좌를 승계해 연금으로 이어 받을 수 있고, IRP·DC는 금융사에 따라 일시금 지급이 일반적입니다. 실제 가능 여부는 금융사에 확인하세요.</p>`;
   } else if(a.type==="nps"){
-    h += F("가입 개월 수","months") + F("수령 개시 나이","startAge",{def:65});
-    h += F("예상 월 수령액 (원, 오늘 가치)","monthly",{money:"krw",full:true}) + F("과세대상 비율 (%)","taxRatio",{def:100,dec:true});
+    const std = npsStdAge(a.owner), opts = [];
+    for(let d=-5; d<=5; d++) opts.push([String(d), d<0 ? `${std+d}세 · 조기 ${-d}년 (−${6*-d}%)` : d>0 ? `${std+d}세 · 연기 ${d}년 (+${(7.2*d).toFixed(1)}%)` : `${std}세 · 정상 (출생연도 기준)`]);
+    h += F("가입 개월 수","months") + SEL("수령 시기","npsOffset",opts,{def:"0"});
+    h += F("예상 월 수령액 (원, 정상 수령·오늘 가치)","monthly",{money:"krw",full:true}) + F("과세대상 비율 (%)","taxRatio",{def:100,dec:true});
+    h += `<p class="hint full">${OWN[a.owner]} 출생연도(${birth(a.owner)}년) 기준 정상 수령 나이는 ${std}세예요. 예상 월 수령액은 공단에서 조회한 정상 수령 기준 금액을 넣으면, 조기·연기를 고를 때 1년당 6% 감액, 7.2% 가산을 앱이 적용합니다. 조기 수령은 가입 10년 이상이고 근로·사업소득이 A값(2026년 월 3,193,511원) 이하일 때만 가능하고, 연기로 늘어난 금액은 유족연금에 반영되지 않아요.</p>`;
     h += F("유족연금 예상 월액 (원, 선택)","survivorMonthly",{money:"krw"});
     h += `<p class="hint full">예상 월 수령액과 유족연금 예상액은 국민연금공단 ‘내 연금 알아보기’와 ‘장애·유족 예상연금 조회’에서 확인할 수 있습니다. 유족연금을 비우면 가입기간에 따라 40~60%로 추정합니다. 2001년 이전 납입분은 비과세라 과세대상 비율은 100%보다 낮을 수 있습니다.</p>`;
   } else if(t.annuity){
@@ -978,12 +1043,15 @@ function onClick(e){
   if(act==="del"){ pendingDel = el.dataset.id; render(); return; }
   if(act==="delno"){ pendingDel = null; render(); return; }
   if(act==="delyes"){ const id = el.dataset.id; S.deleted = S.deleted||{}; S.deleted[id] = Date.now(); S.accounts = S.accounts.filter(a=>a.id!==id); pendingDel = null; commit(); render(); return; }
-  if(act==="edit"){ draft = JSON.parse(JSON.stringify(S.accounts.find(a=>a.id===el.dataset.id))); go("edit"); return; }
-  if(act==="new"){ draft = {id:uid(), owner:el.dataset.owner, type:"nps", name:"국민연금"}; go("edit"); return; }
+  if(act==="edit"){ draft = JSON.parse(JSON.stringify(S.accounts.find(a=>a.id===el.dataset.id))); draftOrig = JSON.parse(JSON.stringify(draft)); asOfTouched = false; go("edit"); return; }
+  if(act==="new"){ draft = {id:uid(), owner:el.dataset.owner, type:"nps", name:"국민연금", npsOffset:0, asOf:thisMonth()}; draftOrig = null; asOfTouched = false; go("edit"); return; }
   if(act==="save"){
     const i = S.accounts.findIndex(a=>a.id===draft.id);
     if(!draft.name) draft.name = TYPES[draft.type].label;
     draft.updatedAt = Date.now();
+    const AMOUNT_KEYS = ["paid","earn","retire","nondeduct","monthly","premium","survivorMonthly","months","schedule","retireFuture"];
+    if(!asOfTouched && draftOrig && AMOUNT_KEYS.some(k=>JSON.stringify(draft[k]??"")!==JSON.stringify(draftOrig[k]??""))) draft.asOf = thisMonth();
+    if(!draft.asOf) draft.asOf = thisMonth();
     if(i>=0) S.accounts[i] = draft; else S.accounts.push(draft);
     draft = null; commit(); go("accounts"); return;
   }
@@ -1084,11 +1152,12 @@ function onInput(e){
   }
   if(el.dataset.f && draft){
     const k = el.dataset.f;
-    draft[k] = el.type==="checkbox" ? el.checked : (el.tagName==="SELECT" || el.type==="text") ? el.value : (el.value===""?"":+el.value);
+    draft[k] = el.type==="checkbox" ? el.checked : (el.tagName==="SELECT" || el.type==="text" || el.type==="month") ? el.value : (el.value===""?"":+el.value);
+    if(k==="asOf") asOfTouched = true;
     if(el.dataset.money){ const c = app().querySelector(`[data-conv="${k}"]`); if(c) c.textContent = convText(el.value, el.dataset.money); }
     { const pv = app().querySelector("[data-preview]"); if(pv && TYPES[draft.type].annuity) pv.innerHTML = annuityPreview(draft); if(pv && TYPES[draft.type].invest) pv.innerHTML = planPreview(draft); }
     if(el.dataset.redraw && e.type==="change"){
-      if(k==="type"){ draft = {id:draft.id, owner:draft.owner, type:draft.type, name:TYPES[draft.type].label}; }
+      if(k==="type"){ draft = {id:draft.id, owner:draft.owner, type:draft.type, name:TYPES[draft.type].label, asOf:draft.asOf, npsOffset:0}; }
       render();
     }
     return;

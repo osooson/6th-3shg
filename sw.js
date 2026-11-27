@@ -1,6 +1,6 @@
 // 우리집 연금 소득 — 오프라인 고정형
 // 앱을 업데이트하려면 새 index.html과 함께 아래 VERSION을 바꾼 이 파일을 올리세요.
-const VERSION = "2026.11.26";
+const VERSION = "2026.11.27";
 const CACHE = "pension-app-" + VERSION;
 const FILES = ["./", "index.html", "manifest.json", "icon-180.png", "icon-192.png", "icon-512.png"];
 
