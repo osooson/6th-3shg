@@ -16,19 +16,19 @@
 <style>
 :root{
   --paper:#EDF1F4; --sheet:#FFFFFF; --ink:#15283C; --muted:#5B6B7B; --line:#CBD5DE;
-  --self:#2E8B57; --spouse:#D4688F; --g1:#1F6E45; --g2:#2E8B57; --g3:#52A877; --g4:#82C49D; --g5:#B3DEC4; --p1:#A3426A; --p2:#C95C87; --p3:#DD80A3; --p4:#EBA7C0; --p5:#F5CEDC; --tax:#B3BDC7; --taxbar:#8C99A6; --warn:#B4441F; --warnbg:#FBEDE7; --accent:#D3921A;
+  --self:#2E8B57; --spouse:#D4688F; --g1:#1F6E45; --g2:#2E8B57; --g3:#52A877; --g4:#82C49D; --g5:#B3DEC4; --p1:#A3426A; --p2:#C95C87; --p3:#DD80A3; --p4:#EBA7C0; --p5:#F5CEDC; --tax:#B3BDC7; --taxbar:#8C99A6; --c-dep:#3B6EA8; --c-guar:#86A8CF; --c-safe:#4E9E8A; --c-risk:#D9733A; --c-cash:#B4BEC8; --warn:#B4441F; --warnbg:#FBEDE7; --accent:#D3921A;
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --paper:#0F1A25; --sheet:#172636; --ink:#E4ECF3; --muted:#93A4B4; --line:#2A3D50;
-    --self:#6CC28F; --spouse:#F28DB2; --g1:#2F8A5A; --g2:#4CAB76; --g3:#6CC28F; --g4:#97D7B0; --g5:#C2EBD2; --p1:#B44F7A; --p2:#D46A93; --p3:#F28DB2; --p4:#F6B1CA; --p5:#FAD3E2; --tax:#3C4E60; --taxbar:#7D8B99; --warn:#F08A63; --warnbg:#3A2219; --accent:#E8AE42;
+    --self:#6CC28F; --spouse:#F28DB2; --g1:#2F8A5A; --g2:#4CAB76; --g3:#6CC28F; --g4:#97D7B0; --g5:#C2EBD2; --p1:#B44F7A; --p2:#D46A93; --p3:#F28DB2; --p4:#F6B1CA; --p5:#FAD3E2; --tax:#3C4E60; --taxbar:#7D8B99; --c-dep:#6E9CCB; --c-guar:#A9C3E0; --c-safe:#6CC2AC; --c-risk:#F0915A; --c-cash:#5E6F80; --warn:#F08A63; --warnbg:#3A2219; --accent:#E8AE42;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --paper:#0F1A25; --sheet:#172636; --ink:#E4ECF3; --muted:#93A4B4; --line:#2A3D50;
-  --self:#6CC28F; --spouse:#F28DB2; --tax:#3C4E60; --taxbar:#7D8B99; --warn:#F08A63; --warnbg:#3A2219; --accent:#E8AE42;
+  --self:#6CC28F; --spouse:#F28DB2; --g1:#2F8A5A; --g2:#4CAB76; --g3:#6CC28F; --g4:#97D7B0; --g5:#C2EBD2; --p1:#B44F7A; --p2:#D46A93; --p3:#F28DB2; --p4:#F6B1CA; --p5:#FAD3E2; --tax:#3C4E60; --taxbar:#7D8B99; --c-dep:#6E9CCB; --c-guar:#A9C3E0; --c-safe:#6CC2AC; --c-risk:#F0915A; --c-cash:#5E6F80; --warn:#F08A63; --warnbg:#3A2219; --accent:#E8AE42;
   color-scheme:dark;
 }
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -118,6 +118,31 @@ tbody tr{cursor:pointer}
 .card .top{display:flex;justify-content:space-between;gap:10px}
 .card .name{font-weight:600}
 .card .val{font-weight:600;white-space:nowrap}
+.alloc{margin-top:8px}
+.abar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line)}
+.abar span{display:block;height:100%}
+.aleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-top:5px}
+.aleg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+.aleg .bad,.plist .bad{color:var(--warn);font-weight:700}
+.aleg .good,.plist .good{color:var(--g1);font-weight:600}
+.alloc details{margin-top:4px;font-size:13px}
+.alloc summary{cursor:pointer;color:var(--self);font-weight:600;padding:4px 0}
+.plist{list-style:none;margin:4px 0 0;padding:0}
+.plist li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.plist li:last-child{border-bottom:0}
+.plist small{display:block;color:var(--muted);font-size:11.5px}
+.plist li > span:last-child{text-align:right;white-space:nowrap}
+.checks{margin:0 0 26px;background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:14px}
+.checks h2{margin-bottom:8px}
+.chk-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.chk-list li{font-size:13.5px;padding:8px 10px;border-radius:8px;background:var(--paper)}
+.chk-list li.bad{background:var(--warnbg);color:var(--warn)}
+.badtxt{color:var(--warn);font-weight:700}
+.cautxt{color:var(--accent);font-weight:700}
+.prods{display:grid;gap:10px}
+.prod{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--sheet)}
+.prod .pfull{grid-column:1/-1}
+.prod .pdel{grid-column:1/-1;justify-self:end;border:0;background:none;color:var(--warn);font-size:13px;padding:4px}
 .card .asof{font-size:12px;color:var(--muted);margin-top:4px}
 .card .asof.stale{color:var(--warn);font-weight:600}
 .card .meta{font-size:12.5px;color:var(--muted);margin-top:2px}
@@ -187,7 +212,7 @@ function showErr(msg){
 }
 
 /* ================= constants ================= */
-const APP_VERSION = "2026.11.27";
+const APP_VERSION = "2026.12.31.2";
 const IN_CLAUDE = !!(window.claude && window.claude.use);
 const YEAR = new Date().getFullYear();
 const OWN = {self:"본인", spouse:"배우자"};
@@ -205,7 +230,7 @@ const DEFAULT_DEATH = {ps:"inherit", irp:"lump", dc:"lump", annK:"stop", annU:"s
 
 /* ================= state ================= */
 function blankState(){
-  return {settings:{birthSelf:1970, birthSpouse:1972, rate:4, inflation:2, fx:1400, confirmed:false},
+  return {settings:{birthSelf:1970, birthSpouse:1972, rate:4, inflation:2, fx:1400, riskLimit:70, confirmed:false},
           accounts:[], deleted:{}, settingsAt:0, ui:{scenario:"both", deathAge:80, real:true, selAge:65}};
 }
 let S = blankState();
@@ -222,7 +247,7 @@ function sampleState(){
   s.accounts = [
     {id:uid(),owner:"self",type:"nps",name:"국민연금",months:360,monthly:1650000,npsOffset:0,taxRatio:85},
     {id:uid(),owner:"self",type:"ps",name:"연금저축",institution:"증권사",paid:30000000,earn:12000000,contrib:500000,contribUntil:60,nondeduct:5000000,startAge:60,payoutYears:20,onDeath:"inherit"},
-    {id:uid(),owner:"self",type:"irp",name:"IRP",institution:"증권사",paid:15000000,earn:4000000,contrib:250000,contribUntil:60,retireFuture:150000000,retireAge:60,retireRate:4,startAge:60,payoutYears:20,onDeath:"lump"},
+    {id:uid(),owner:"self",type:"irp",name:"IRP",institution:"증권사",paid:15000000,earn:4000000,balMode:"products",products:[{name:"정기예금 1년",cls:"deposit",issuer:"가나은행",amount:8000000,rate:3.1,maturity:"2027-03"},{name:"미국 S&P500 ETF",cls:"risk",amount:9000000,rate:7,cost:7000000,buy:"2023-12"},{name:"채권혼합 ETF",cls:"safe",amount:1500000,rate:4,cost:1450000,buy:"2026-03"},{name:"대기자금",cls:"cash",amount:500000,rate:1.5}],contrib:250000,contribUntil:60,retireFuture:150000000,retireAge:60,retireRate:4,startAge:60,payoutYears:20,onDeath:"lump"},
     {id:uid(),owner:"spouse",type:"nps",name:"국민연금",months:120,monthly:350000,npsOffset:0,taxRatio:100},
     {id:uid(),owner:"spouse",type:"annK",name:"연금보험",payMode:"monthly",premium:500000,payYears:5,monthly:330000,startAge:65,payoutYears:0,taxFree:true,onDeath:"stop"},
     {id:uid(),owner:"spouse",type:"annU",name:"달러연금보험",payMode:"lump",premium:50000,monthly:220,startAge:65,payoutYears:0,taxFree:true,onDeath:"stop"}
@@ -266,9 +291,73 @@ function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 
 /* ================= invest account projection ================= */
 const flowCache = new Map();
+/* ---------- 상품별 운용 (IRP·DC·연금저축) ---------- */
+const PCLS = {
+  deposit:{label:"예금·적금·이율보증보험 (예금자보호)", short:"예금", color:"--c-dep"},
+  guar:   {label:"ELB·RP·발행어음 (원리금보장, 보호 안 됨)", short:"ELB·RP", color:"--c-guar"},
+  safe:   {label:"채권형·적격TDF·채권혼합 (안전자산)", short:"안전", color:"--c-safe"},
+  risk:   {label:"주식형·주식혼합·리츠 (위험자산)", short:"위험", color:"--c-risk"},
+  cash:   {label:"현금·대기자금", short:"현금", color:"--c-cash"}
+};
+const isGuarCls = c => c==="deposit" || c==="guar";
+const productsOf = a => TYPES[a.type] && TYPES[a.type].invest && a.balMode==="products" ? (a.products||[]).filter(p=>num(p.amount)) : [];
+const baseRate = a => num(a.rate!==undefined && a.rate!=="" ? a.rate : S.settings.rate);
+function acctRate(a){
+  const ps = productsOf(a), tot = ps.reduce((s,p)=>s+num(p.amount),0);
+  if(!tot) return baseRate(a);
+  return ps.reduce((s,p)=>s+num(p.amount)*(p.rate!==undefined && p.rate!=="" ? num(p.rate) : baseRate(a)),0)/tot;
+}
+function allocation(a){
+  const ps = productsOf(a), tot = ps.reduce((s,p)=>s+num(p.amount),0), by = {};
+  Object.keys(PCLS).forEach(k=>by[k]=0); ps.forEach(p=>{ by[PCLS[p.cls]?p.cls:"risk"] += num(p.amount); });
+  return {tot, by, riskPct: tot ? by.risk/tot*100 : 0};
+}
+const riskLimit = () => num(S.settings.riskLimit) || 70;
+function monthsTo(ym){ const m = /^(\d{4})-(\d{2})$/.exec(ym||""); return m ? (+m[1]-NOW.getFullYear())*12 + (+m[2]-(NOW.getMonth()+1)) : null; }
+/* 투자상품 실적: 매입금액·가입 시점 → 평가손익, 누적·연환산 수익률 */
+const isInvestCls = c => c==="safe" || c==="risk";
+const pctS = x => (x>=0?"+":"−") + Math.abs(x*100).toFixed(1) + "%";
+function ymParse(ym){ const m = /^(\d{4})-(\d{2})$/.exec(ym||""); return m ? {y:+m[1], m:+m[2]} : null; }
+function perf(p, ref){
+  if(!isInvestCls(p.cls) || !num(p.cost)) return null;
+  const val = num(p.amount), cost = num(p.cost), gain = val - cost, cum = gain/cost;
+  const b = ymParse(p.buy), months = b && ref ? (ref.y-b.y)*12 + (ref.m-b.m) : null;
+  const ann = months!==null && months>=12 && val>0 ? Math.pow(val/cost, 12/months) - 1 : null;
+  return {val, cost, gain, cum, ann, months};
+}
+function perfTotals(a, ref){
+  let cost = 0, val = 0, n = 0;
+  productsOf(a).forEach(p=>{ const f = perf(p, ref); if(f){ cost += f.cost; val += f.val; n++; } });
+  return n ? {cost, val, gain: val-cost, cum: (val-cost)/cost, n} : null;
+}
+function perfText(f, p, a){
+  if(!f) return "";
+  const assumed = p.rate!==undefined && p.rate!=="" ? num(p.rate) : baseRate(a);
+  let t = `${f.gain>=0?"+":"−"}${man(Math.abs(f.gain))} · 누적 ${pctS(f.cum)}`;
+  if(f.ann!==null) t += ` · 연 ${pctS(f.ann)} (가정 ${assumed}%)`;
+  else if(f.months!==null && f.months>=0) t += ` · 가입 ${f.months}개월 (연환산은 1년 이후)`;
+  return t;
+}
+const earnOf = a => productsOf(a).length ? balanceNow(a) - num(a.paid) : num(a.earn);
+/* 예금자보호: 같은 사람·같은 발행기관 기준, DC·IRP 합산 1억 / 연금저축 별도 1억 */
+function depositExposure(){
+  const map = new Map();
+  for(const a of S.accounts) for(const p of productsOf(a)){
+    if(p.cls!=="deposit") continue;
+    const issuer = (p.issuer||"").replace(/\s+/g,"") || "";
+    const grp = a.type==="ps" ? "연금저축" : "퇴직연금(DC·IRP)";
+    const key = `${a.owner}|${grp}|${issuer}`;
+    const e = map.get(key) || {owner:a.owner, grp, issuer, amount:0, atMat:0, items:[]};
+    const am = num(p.amount), mt = monthsTo(p.maturity);
+    e.amount += am; e.atMat += am*(1 + num(p.rate)/100*Math.max(0, mt||0)/12);
+    e.items.push(`${a.name}${p.name?" "+p.name:""}`);
+    map.set(key, e);
+  }
+  return [...map.values()].sort((x,y)=>y.amount-x.amount);
+}
 function balanceNow(a){
   const t = TYPES[a.type];
-  if(t.invest) return num(a.paid)+num(a.earn);
+  if(t.invest){ const ps = productsOf(a); return ps.length ? ps.reduce((s,p)=>s+num(p.amount),0) : num(a.paid)+num(a.earn); }
   if(t.annuity) return (num(a.paid)+num(a.earn))*(t.usd?fx():1);
   return 0;
 }
@@ -276,7 +365,7 @@ function balanceNow(a){
 function estimateNow(a){
   const t = TYPES[a.type]; if(!t.invest) return balanceNow(a);
   const e = Math.max(0, monthsSince(a)); if(!e) return balanceNow(a);
-  const i = num(a.rate!==undefined && a.rate!=="" ? a.rate : S.settings.rate)/100/12, c = num(a.contrib);
+  const i = acctRate(a)/100/12, c = num(a.contrib);
   const cEnd = num(a.contribUntil) || num(a.startAge) || 60;
   const eC = Math.min(e, Math.max(0, Math.round((cEnd - ageAtAsOf(a))*12)));
   const g = m => Math.pow(1+i, m);
@@ -284,7 +373,7 @@ function estimateNow(a){
 }
 function flows(a){
   if(flowCache.has(a.id)) return flowCache.get(a.id);
-  const i = num(a.rate!==undefined && a.rate!=="" ? a.rate : S.settings.rate)/100/12, gy = Math.pow(1+i,12)-1;
+  const i = acctRate(a)/100/12, gy = Math.pow(1+i,12)-1;
   const now = ageAtAsOf(a);
   const plan = a.payMode2==="plan" ? (a.schedule||[]).filter(r=>num(r.from)) : null;
   const start = plan && plan.length ? Math.min(...plan.map(r=>num(r.from))) : (num(a.startAge)||60);
@@ -817,7 +906,7 @@ function summary(a){
   if(t.invest){
     const b = estimateNow(a); val = man(b);
     const f = flows(a);
-    meta += `${a.institution?" / "+esc(a.institution):""} / 원금 ${man(num(a.paid))}, 수익 ${man(num(a.earn))}`;
+    meta += `${a.institution?" / "+esc(a.institution):""} / 원금 ${man(num(a.paid))}, 수익 ${man(earnOf(a))}`;
     meta += f.plan
       ? `<br>구간별 인출 계획 ${f.start}~${f.end}세, 첫해 월 ${man((f.years[0]||{total:0}).total/12)} (세전, 그해 금액)`
       : `<br>${a.startAge}세부터 ${a.payoutYears||20}년${a.indexed?", 물가연동":""}, 첫해 월 ${man((f.years[0]||{total:0}).total/12)} (세전, 그해 금액)`;
@@ -859,8 +948,56 @@ function summary(a){
   }
   return {val, meta, flag};
 }
+function allocHtml(a){
+  const ps = productsOf(a); if(!ps.length) return "";
+  const al = allocation(a), lim = (a.type==="irp"||a.type==="dc") ? riskLimit() : null;
+  const keys = Object.keys(PCLS).filter(k=>al.by[k]>0);
+  const seg = keys.map(k=>`<span style="width:${(al.by[k]/al.tot*100).toFixed(2)}%;background:var(${PCLS[k].color})"></span>`).join("");
+  const leg = keys.map(k=>`<span><i style="background:var(${PCLS[k].color})"></i>${PCLS[k].short} ${(al.by[k]/al.tot*100).toFixed(0)}%</span>`).join("");
+  const over = lim && al.riskPct > lim + 0.05, ref = asOfOf(a), pt = perfTotals(a, ref);
+  const rows = ps.map(p=>{ const g = isGuarCls(p.cls), mt = g ? monthsTo(p.maturity) : null, f = perf(p, ref);
+    const right = f ? `<small class="${f.gain<0?"bad":"good"}">${pctS(f.cum)} 누적${f.ann!==null?` · 연 ${pctS(f.ann)}`:""}</small>` : `<small>${p.rate!==undefined&&p.rate!==""?num(p.rate)+"%":"기본 "+baseRate(a)+"%"}</small>`;
+    const sub = f ? ` · 매입 ${man(f.cost)}${p.buy?` (${esc(p.buy)}~)`:""}` : "";
+    return `<li><span>${esc(p.name||PCLS[p.cls].short)}<small>${PCLS[p.cls].short}${p.issuer&&g?" · "+esc(p.issuer):""}${p.maturity&&g?` · ${esc(p.maturity)} 만기${mt!==null&&mt<=0?" (도래)":""}`:""}${sub}</small></span><span class="num">${man(num(p.amount))}${right}</span></li>`; }).join("");
+  return `<div class="alloc"><div class="abar">${seg}</div>
+    <div class="aleg num">${leg}<span class="${over?"bad":""}">위험자산 ${al.riskPct.toFixed(1)}%${lim?` / 한도 ${lim}%`:""}</span><span>가중 수익률 ${acctRate(a).toFixed(2)}%</span>${pt?`<span class="${pt.gain<0?"bad":"good"}">투자상품 손익 ${pt.gain>=0?"+":"−"}${man(Math.abs(pt.gain))} (${pctS(pt.cum)})</span>`:""}</div>
+    <details><summary>상품 ${ps.length}개 보기</summary><ul class="plist">${rows}</ul></details></div>`;
+}
+/* 운용 점검: 위험자산 한도, 예금자보호 1억, 만기, 대기자금 */
+function checksPanel(){
+  const withP = S.accounts.filter(a=>productsOf(a).length);
+  if(!withP.length) return "";
+  const items = [];
+  withP.forEach(a=>{
+    const al = allocation(a), who = `${OWN[a.owner]} ${esc(a.name)}`;
+    if((a.type==="irp"||a.type==="dc") && al.riskPct > riskLimit()+0.05)
+      items.push(["bad", `${who}: 위험자산 ${al.riskPct.toFixed(1)}%로 한도 ${riskLimit()}%를 넘었어요. 가격이 올라서 넘은 경우 강제 매도는 없지만 위험자산 추가 매수가 막히니, 리밸런싱을 검토하세요.`]);
+    if(al.tot && al.by.cash/al.tot > 0.2)
+      items.push(["note", `${who}: 현금·대기자금이 ${(al.by.cash/al.tot*100).toFixed(0)}%예요. 운용 지시가 없으면 낮은 이율로 머물러요.`]);
+    productsOf(a).filter(p=>isGuarCls(p.cls) && p.maturity).forEach(p=>{
+      const mt = monthsTo(p.maturity), nm = esc(p.name||"원리금보장 상품");
+      if(mt!==null && mt<=0) items.push(["bad", `${who} · ${nm}: ${esc(p.maturity)} 만기가 도래했어요. 재예치나 다른 상품으로 운용 지시가 필요해요.`]);
+      else if(mt===1) items.push(["note", `${who} · ${nm}: 다음 달(${esc(p.maturity)}) 만기예요.`]);
+    });
+  });
+  const ex = depositExposure();
+  ex.forEach(e=>{
+    if(!e.issuer) items.push(["note", `${OWN[e.owner]} 예금 ${man(e.amount)}의 발행기관이 비어 있어 예금자보호 한도를 확인할 수 없어요.`]);
+    else if(e.amount > 1e8) items.push(["bad", `${OWN[e.owner]} ${esc(e.issuer)} 예금이 ${e.grp} 합산 ${man(e.amount)}으로 예금자보호 한도 1억원을 넘어요. 넘는 금액은 다른 발행기관 상품으로 나누는 걸 검토하세요.`]);
+    else if(e.atMat > 1e8) items.push(["note", `${OWN[e.owner]} ${esc(e.issuer)} 예금 ${man(e.amount)}은 만기 이자까지 합치면 약 ${man(e.atMat)}으로 1억원을 넘을 수 있어요. 보호 한도는 원금과 이자를 합쳐 계산해요.`]);
+  });
+  let h = `<section class="checks"><h2>운용 점검</h2>`;
+  h += items.length ? `<ul class="chk-list">${items.map(([lv,t])=>`<li class="${lv}">${t}</li>`).join("")}</ul>` : `<p class="hint">지금은 한도 초과나 만기 도래가 없어요.</p>`;
+  if(ex.length){
+    h += `<div class="tablewrap" style="max-height:none"><table class="num"><thead><tr><th>예금자보호<small>발행기관별</small></th><th>예금</th><th>만기 이자 포함</th><th>1억 대비</th></tr></thead><tbody>`;
+    ex.forEach(e=>{ const pct = e.amount/1e8*100;
+      h += `<tr><td>${esc(e.issuer||"미입력")}<small>${OWN[e.owner]} · ${e.grp}</small></td><td>${mw(e.amount)}</td><td>${mw(e.atMat)}</td><td class="${e.amount>1e8?"badtxt":e.atMat>1e8?"cautxt":""}">${pct.toFixed(0)}%</td></tr>`; });
+    h += `</tbody></table></div><p class="hint">단위 만원. 예금자보호는 사람별·발행기관별로 계산해요. DC와 IRP의 예금은 합쳐서 1억원, 연금저축은 따로 1억원이고, 둘 다 일반 예금과도 별도예요. ELB·RP·발행어음·펀드는 보호 대상이 아니에요. 발행기관 이름은 계좌마다 같게 적어야 합산돼요.</p>`;
+  }
+  return h + `</section>`;
+}
 function viewAccounts(){
-  let h = "";
+  let h = checksPanel();
   for(const o of ["self","spouse"]){
     const list = S.accounts.filter(a=>a.owner===o);
     const tot = list.reduce((s,a)=>s+estimateNow(a),0);
@@ -869,7 +1006,7 @@ function viewAccounts(){
     list.forEach(a=>{
       const s = summary(a), c = o==="self"?"--self":"--spouse";
       h += `<div class="card" style="--c:var(${c})"><div class="top"><span class="name">${esc(a.name||TYPES[a.type].label)}</span><span class="val num">${s.val}</span></div>
-        <div class="meta num">${s.meta}</div>
+        <div class="meta num">${s.meta}</div>${allocHtml(a)}
         <div class="asof num${monthsSince(a)>=12?" stale":""}">${asOfLabel(a)} 기준${TYPES[a.type].invest && monthsSince(a)>0 ? ` · 입력 ${man(balanceNow(a))} → 지금 추정 ${man(estimateNow(a))}` : ""}</div>
         ${s.flag?`<div class="flag">${s.flag}</div>`:""}
         ${monthsSince(a)>=12?`<div class="flag">기준월이 ${Math.floor(monthsSince(a)/12)}년 넘게 지났어요. 편집에서 실제 ${TYPES[a.type].invest?"원금과 수익":"예상액"}으로 맞춰 주세요.${TYPES[a.type].invest?" 그전까지는 기준월부터 수익률과 월 납입액으로 불려서 계산합니다.":a.type==="nps"?" 그전까지는 기준월부터 물가만큼 올려서 계산합니다.":""}</div>`:""}
@@ -907,6 +1044,41 @@ function planPreview(d){
   if(over) t += `<b style="color:var(--warn)">연금수령한도를 넘는 해가 ${over}번 있어 그만큼 세금이 늘어납니다.</b>`;
   return t;
 }
+function prodSummary(d){
+  const ps = productsOf(d); if(!ps.length) return "상품과 평가금액을 넣으면 합계와 비중이 여기에 나타나요.";
+  const al = allocation(d), lim = (d.type==="irp"||d.type==="dc") ? riskLimit() : null, over = lim && al.riskPct > lim+0.05;
+  const pt = perfTotals(d, ymParse(thisMonth()));
+  return `합계 ${man(al.tot)} (원금 ${man(num(d.paid))} → 수익 ${man(al.tot-num(d.paid))})${pt?` · 투자상품 손익 ${pt.gain>=0?"+":"−"}${man(Math.abs(pt.gain))} (${pctS(pt.cum)})`:""} · 위험자산 ${al.riskPct.toFixed(1)}%${lim ? (over ? ` <b style="color:var(--warn)">한도 ${lim}% 초과</b>` : ` / 한도 ${lim}%`) : ""} · 가중 수익률 ${acctRate(d).toFixed(2)}%`;
+}
+function perfEditText(p){
+  if(!isInvestCls(p.cls)) return "";
+  if(!num(p.cost)) return "매입금액을 넣으면 평가손익과 수익률이 보여요.";
+  return perfText(perf(p, ymParse(thisMonth())), p, draft);
+}
+function productsEditor(a){
+  if(!a.products || !a.products.length) draft.products = [{name:"",cls:"deposit",issuer:"",amount:"",rate:"",maturity:""}];
+  const rows = draft.products;
+  let h = `<div class="full prods">`;
+  rows.forEach((p,i)=>{
+    const g = isGuarCls(p.cls);
+    h += `<div class="prod">
+      <label class="pfull">상품명<input type="text" data-pr="${i}" data-pf="name" value="${esc(p.name)}" placeholder="예: OO은행 정기예금, S&P500 ETF"></label>
+      <label class="pfull">유형<select data-pr="${i}" data-pf="cls">${Object.entries(PCLS).map(([k,v])=>`<option value="${k}" ${(p.cls||"risk")===k?"selected":""}>${v.label}</option>`).join("")}</select></label>
+      <label>평가금액 (원)<input type="number" inputmode="numeric" data-pr="${i}" data-pf="amount" value="${esc(p.amount)}"><span class="conv muted num" data-pconv="${i}">${convText(p.amount,"krw")}</span></label>
+      <label>${g?"금리":"예상 수익률"} (연 %)<input type="number" inputmode="decimal" step="0.01" data-pr="${i}" data-pf="rate" value="${esc(p.rate)}"></label>
+      ${g ? `<label>발행기관${p.cls==="deposit"?" (보호 기준)":""}<input type="text" data-pr="${i}" data-pf="issuer" value="${esc(p.issuer)}" placeholder="예: OO은행"></label>
+      <label>만기<input type="month" data-pr="${i}" data-pf="maturity" value="${esc(p.maturity)}"></label>` : ""}
+      ${isInvestCls(p.cls) ? `<label>매입금액 (원)<input type="number" inputmode="numeric" data-pr="${i}" data-pf="cost" value="${esc(p.cost)}"><span class="conv muted num" data-pcconv="${i}">${convText(p.cost,"krw")}</span></label>
+      <label>가입 시점<input type="month" data-pr="${i}" data-pf="buy" value="${esc(p.buy)}" max="${thisMonth()}"></label>
+      <p class="hint pfull num" data-pperf="${i}">${perfEditText(p)}</p>` : ""}
+      <button type="button" class="pdel" data-act="prdel" data-i="${i}">이 상품 삭제</button></div>`;
+  });
+  h += `<button type="button" class="add" data-act="pradd">+ 상품 추가</button>
+    <p class="hint num" data-psum="1">${prodSummary(draft)}</p>
+    <p class="hint">투자상품(안전·위험자산)은 매입금액과 가입 시점을 넣으면 평가손익과 누적·연환산 수익률이 나와요. 여러 번 나눠 샀다면 처음 산 달을 넣을 때 연환산 수익률이 실제보다 낮게 나오니, 매달 꾸준히 샀다면 그 기간의 가운데 달을 넣으면 더 가까워요.</p>
+    <p class="hint">평가금액은 금융사 앱의 상품별 평가금액을 그대로 옮기세요. 예금의 발행기관은 예금을 만든 은행·저축은행이에요(IRP를 연 증권사가 아니라). DC·IRP는 위험자산 비중을 가정 탭에서 정한 한도(기본 70%)로 점검해요. 적격 TDF는 한도 예외라 ‘안전자산’으로 두면 됩니다.</p></div>`;
+  return h;
+}
 function scheduleEditor(a, cur, hint){
   const rows = a.schedule && a.schedule.length ? a.schedule : [{from:"",to:"",monthly:""}];
   if(!a.schedule || !a.schedule.length) draft.schedule = rows;
@@ -927,8 +1099,13 @@ function viewEdit(){
     <p class="hint full" style="margin-top:-6px">금액을 고쳐 저장하면 이번 달로 자동으로 바뀝니다. 금융사 명세서 날짜에 맞추려면 직접 고르세요.${t.invest ? " 앱은 이 달부터 지금까지 수익률과 월 납입액으로 불려서 계산합니다." : a.type==="nps" ? " 앱은 이 달부터 물가만큼 올려서 계산합니다." : t.annuity && a.calcMode==="auto" ? " 앱은 이 달부터 적립금을 이율로 불려서 계산합니다." : ""}</p>`;
   if(t.invest){
     h += F("금융기관","institution",{text:true,full:true});
-    h += `<h3>지금 잔고</h3>` + F("납입 원금 (원)","paid",{money:"krw"}) + F("운용수익·이자 (원)","earn",{money:"krw"});
-    h += `<p class="hint full">금융사 앱에 나오는 원금과 수익을 그대로 옮기세요. 손실이면 수익을 음수로 적습니다.</p>`;
+    h += `<h3>지금 잔고</h3>` + SEL("잔고 입력 방식","balMode",[["simple","원금+수익"],["products","상품별 (예금·ETF·TDF 등)"]],{redraw:true,def:"simple",full:true});
+    if(a.balMode==="products"){
+      h += F("납입 원금 (원)","paid",{money:"krw",full:true}) + productsEditor(a);
+    } else {
+      h += F("납입 원금 (원)","paid",{money:"krw"}) + F("운용수익·이자 (원)","earn",{money:"krw"});
+      h += `<p class="hint full">금융사 앱에 나오는 원금과 수익을 그대로 옮기세요. 손실이면 수익을 음수로 적습니다. 상품 비중과 한도를 관리하려면 ‘상품별’을 고르세요.</p>`;
+    }
     h += `<h3>앞으로 납입</h3>` + F("월 납입액 (원)","contrib",{money:"krw"}) + F("납입 종료 나이","contribUntil",{def:60});
     if(a.type!=="dc") h += F("세액공제 안 받은 원금 (원)","nondeduct",{money:"krw",full:true}) + CHK("앞으로의 월 납입액도 세액공제를 받음 (소득이 없으면 해제)","contribDeduct",true);
     if(a.type==="irp") h += `<p class="hint full">개인 납입분과 퇴직금을 따로 관리하려면 IRP를 두 개로 등록하세요(예: “IRP 개인납입”, “IRP 퇴직금”). 계좌마다 수령 시작 나이와 기간을 다르게 잡아 어느 돈을 먼저 쓸지 정할 수 있고, 연금수령한도도 계좌별로 따로 계산됩니다.</p><h3>퇴직금</h3>` + F("이미 이전된 퇴직금 (원)","retire",{money:"krw"}) + F("퇴직 시 이전 예정 퇴직금 (원, 세전)","retireFuture",{money:"krw"}) + F("퇴직금 이전 나이","retireAge",{def:60});
@@ -943,7 +1120,7 @@ function viewEdit(){
       h += F("수령 개시 나이","startAge",{def:60}) + F("수령 기간 (년)","payoutYears",{def:20});
       h += CHK("수령액을 매년 물가만큼 늘려 현재가치 유지 (첫해는 낮아짐)","indexed",false);
     }
-    h += F("예상 수익률 (연 %)","rate",{dec:true}) + `<p class="hint full" style="margin-top:-4px">비우면 가정 탭의 기대수익률(${S.settings.rate}%)을 씁니다. 원리금보장 상품만 담았다면 그 금리를, ETF라면 기대 수익률을 넣으세요.</p>`;
+    h += F(a.balMode==="products" ? "기본 수익률 (연 %, 상품에 비운 경우)" : "예상 수익률 (연 %)","rate",{dec:true}) + `<p class="hint full" style="margin-top:-4px">${a.balMode==="products" ? `계좌 전체 수익률은 상품별 수익률을 금액으로 가중평균해 씁니다. 수익률을 비운 상품에는 이 값을, 이 값도 비우면 가정 탭의 기대수익률(${S.settings.rate}%)을 씁니다.` : `비우면 가정 탭의 기대수익률(${S.settings.rate}%)을 씁니다. 원리금보장 상품만 담았다면 그 금리를, ETF라면 기대 수익률을 넣으세요.`}</p>`;
     h += F("계좌 개설 연도","openYear",{def:""});
     if(a.type!=="ps") h += CHK("2013년 3월 이전 가입한 퇴직연금에서 온 퇴직금 (연금수령연차 6년차부터)","oldPlan",false);
     h += `<p class="hint full">연금수령한도는 계좌 전체에 하나로 적용되며 연금수령연차 10년차까지 ‘계좌평가액 ÷ (11 − 연차) × 120%’입니다. 연차는 만 55세이면서 개설 5년이 지난 해부터 셈니다. 개설 연도를 비우면 55세부터 셈니다.</p>`;
@@ -996,7 +1173,8 @@ function viewEdit(){
 function viewSettings(){
   const s = S.settings;
   const inp = (l,k,step)=>`<label>${l}<input type="number" inputmode="decimal" ${step?`step="${step}"`:""} data-set="${k}" value="${esc(s[k])}"></label>`;
-  let h = `<div class="settings"><div class="form">${inp("본인 출생연도","birthSelf")}${inp("배우자 출생연도","birthSpouse")}${inp("기대수익률 (연 %)","rate","0.1")}${inp("물가상승률 (연 %)","inflation","0.1")}${inp("원/달러 환율","fx")}</div>
+  let h = `<div class="settings"><div class="form">${inp("본인 출생연도","birthSelf")}${inp("배우자 출생연도","birthSpouse")}${inp("기대수익률 (연 %)","rate","0.1")}${inp("물가상승률 (연 %)","inflation","0.1")}${inp("원/달러 환율","fx")}${inp("DC·IRP 위험자산 한도 (%)","riskLimit")}</div>
+    <p class="hint">DC·IRP 위험자산 한도는 지금 70%예요. 정부가 IRP 한도를 단계적으로 완화할 계획이라, 바뀌면 이 값을 고치세요.</p>
     <p class="hint">국민연금은 물가에 맞춰 오르고, 연금저축·IRP·연금보험은 정해진 금액을 받는다고 계산합니다. “오늘 가치로” 보기는 물가상승률로 나눠서 지금 돈의 구매력으로 보여줍니다. 세금은 2026년 세법 기준 추정치이고 건강보험료는 반영하지 않았습니다.</p></div>`;
   if(IN_CLAUDE){
   h += `<section><h2>가구 공유</h2>`;
@@ -1049,7 +1227,8 @@ function onClick(e){
     const i = S.accounts.findIndex(a=>a.id===draft.id);
     if(!draft.name) draft.name = TYPES[draft.type].label;
     draft.updatedAt = Date.now();
-    const AMOUNT_KEYS = ["paid","earn","retire","nondeduct","monthly","premium","survivorMonthly","months","schedule","retireFuture"];
+    if(draft.products) draft.products = draft.products.filter(p=>p.name || num(p.amount));
+    const AMOUNT_KEYS = ["paid","earn","retire","nondeduct","monthly","premium","survivorMonthly","months","schedule","retireFuture","products","balMode"];
     if(!asOfTouched && draftOrig && AMOUNT_KEYS.some(k=>JSON.stringify(draft[k]??"")!==JSON.stringify(draftOrig[k]??""))) draft.asOf = thisMonth();
     if(!draft.asOf) draft.asOf = thisMonth();
     if(i>=0) S.accounts[i] = draft; else S.accounts.push(draft);
@@ -1068,6 +1247,8 @@ function onClick(e){
     return;
   }
   if(act==="savefile"){ saveFile(); return; }
+  if(act==="pradd"){ draft.products = draft.products||[]; draft.products.push({name:"",cls:"risk",issuer:"",amount:"",rate:"",maturity:""}); render(); return; }
+  if(act==="prdel"){ draft.products.splice(num(el.dataset.i),1); render(); return; }
   if(act==="schadd"){ draft.schedule = draft.schedule||[]; const last = draft.schedule[draft.schedule.length-1]; draft.schedule.push({from: last && num(last.to) ? num(last.to)+1 : "", to:"", monthly:""}); render(); return; }
   if(act==="schdel"){ draft.schedule.splice(num(el.dataset.i),1); render(); return; }
   if(act==="flt"){
@@ -1143,6 +1324,16 @@ function importText(t){
 }
 function onInput(e){
   const el = e.target;
+  if(el.dataset.pr!==undefined && draft){
+    const p = draft.products[num(el.dataset.pr)], f = el.dataset.pf; if(!p) return;
+    p[f] = (f==="amount"||f==="rate"||f==="cost") ? (el.value===""?"":+el.value) : el.value;
+    if(f==="amount"){ const c = app().querySelector(`[data-pconv="${el.dataset.pr}"]`); if(c) c.textContent = convText(el.value,"krw"); }
+    if(f==="cost"){ const c = app().querySelector(`[data-pcconv="${el.dataset.pr}"]`); if(c) c.textContent = convText(el.value,"krw"); }
+    { const pp = app().querySelector(`[data-pperf="${el.dataset.pr}"]`); if(pp) pp.textContent = perfEditText(p); }
+    if(f==="cls" && e.type==="change"){ render(); return; }
+    const ps = app().querySelector("[data-psum]"); if(ps) ps.innerHTML = prodSummary(draft);
+    return;
+  }
   if(el.dataset.sch!==undefined && draft){ const r = draft.schedule[num(el.dataset.sch)]; if(r) r[el.dataset.sf] = el.value===""?"":+el.value;
     const pv = app().querySelector("[data-preview]"); if(pv && TYPES[draft.type].invest) pv.innerHTML = planPreview(draft); return; }
   if(el.dataset.file && e.type==="change"){
@@ -1155,6 +1346,7 @@ function onInput(e){
     draft[k] = el.type==="checkbox" ? el.checked : (el.tagName==="SELECT" || el.type==="text" || el.type==="month") ? el.value : (el.value===""?"":+el.value);
     if(k==="asOf") asOfTouched = true;
     if(el.dataset.money){ const c = app().querySelector(`[data-conv="${k}"]`); if(c) c.textContent = convText(el.value, el.dataset.money); }
+    { const ps = app().querySelector("[data-psum]"); if(ps) ps.innerHTML = prodSummary(draft); }
     { const pv = app().querySelector("[data-preview]"); if(pv && TYPES[draft.type].annuity) pv.innerHTML = annuityPreview(draft); if(pv && TYPES[draft.type].invest) pv.innerHTML = planPreview(draft); }
     if(el.dataset.redraw && e.type==="change"){
       if(k==="type"){ draft = {id:draft.id, owner:draft.owner, type:draft.type, name:TYPES[draft.type].label, asOf:draft.asOf, npsOffset:0}; }
